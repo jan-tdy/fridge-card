@@ -873,13 +873,7 @@ class FridgeCard extends HTMLElement {
       }
     }
     if (!best || best.uid === this._editingUid) return;
-    this._editingUid = best.uid;
-    this._pendingBoxes = undefined;
-    this._draft = null;
-    this._saveError = null;
-    this._drawingUid = null;
-    this._drawingIndex = null;
-    this._imageWrapEl.classList.remove("drawing");
+    if (!this._switchEditTarget(best.uid)) return;
     this._renderItems();
     requestAnimationFrame(() => {
       const el = this._itemsEl.querySelector(".item-editing");
@@ -892,9 +886,15 @@ class FridgeCard extends HTMLElement {
   // box, clearing one) doesn't reset those fields back to the item's
   // last-saved values.
   _captureDraft() {
+    const draft = this._readFormValues();
+    if (draft) this._draft = draft;
+  }
+
+  // Current values typed into the open edit form (null if none is rendered).
+  _readFormValues() {
     const itemEl = this._itemsEl.querySelector(".item-editing");
-    if (!itemEl) return;
-    this._draft = {
+    if (!itemEl) return null;
+    return {
       name: itemEl.querySelector(".edit-name").value,
       qty: itemEl.querySelector(".edit-qty").value,
       cond: itemEl.querySelector(".edit-cond").value,
@@ -904,6 +904,48 @@ class FridgeCard extends HTMLElement {
       sideDoor: itemEl.querySelector(".edit-sidedoor").checked,
       freezer: itemEl.querySelector(".edit-freezer").checked,
     };
+  }
+
+  // True when the open edit/add form holds input that isn't saved yet:
+  // hand-drawn/removed boxes, or any field that differs from what the item
+  // would show when the form is freshly opened.
+  _hasUnsavedEdits() {
+    if (!this._editingUid) return false;
+    if (this._pendingBoxes !== undefined) return true;
+    const cur = this._readFormValues() || this._draft;
+    if (!cur) return false;
+    const item = this._items.find((i) => i.uid === this._editingUid);
+    const d = item ? item.description : "";
+    const base = {
+      name: item ? item.summary || "" : "",
+      qty: fieldValue(extractQty, d),
+      cond: fieldValue(extractCond, d),
+      note: fieldValue(extractNote, d),
+      brand: extractBrand(d),
+      due: item && item.due ? formatDMY(new Date(item.due.length === 10 ? `${item.due}T00:00:00` : item.due)) : "",
+      sideDoor: extractSideDoor(d),
+      freezer: extractFreezer(d),
+    };
+    return Object.keys(base).some((k) => (typeof base[k] === "boolean" ? !!cur[k] !== !!base[k] : (cur[k] || "") !== (base[k] || "")));
+  }
+
+  // Moves the edit form to another item (or closes it when uid is null).
+  // A clean form is simply dropped; a form with unsaved input asks first and
+  // stays open if the user declines. The blank "Add item" placeholder never
+  // outlives its form. Returns false when the switch was cancelled.
+  _switchEditTarget(uid) {
+    if (this._editingUid && this._editingUid !== uid) {
+      if (this._hasUnsavedEdits() && !confirm("Discard unsaved changes to the open edit form?")) return false;
+      if (this._editingUid === "__new__") this._items = this._items.filter((i) => i.uid !== "__new__");
+    }
+    this._editingUid = uid;
+    this._pendingBoxes = undefined;
+    this._draft = null;
+    this._saveError = null;
+    this._drawingUid = null;
+    this._drawingIndex = null;
+    if (this._imageWrapEl) this._imageWrapEl.classList.remove("drawing");
+    return true;
   }
 
   // Caps a detection label's width to roughly the box's own on-screen width
@@ -1538,10 +1580,7 @@ class FridgeCard extends HTMLElement {
     const action = btn.dataset.action;
 
     if (action === "edit-item") {
-      this._editingUid = uid;
-      this._pendingBoxes = undefined;
-      this._draft = null;
-      this._saveError = null;
+      if (!this._switchEditTarget(uid)) return;
       this._renderItems();
     } else if (action === "cancel-edit") {
       this._editingUid = null;
