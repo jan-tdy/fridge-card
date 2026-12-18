@@ -1268,7 +1268,10 @@ class FridgeCard extends HTMLElement {
       this._renderItems();
     } catch (err) {
       if (seq !== this._fetchItemsSeq) return;
-      this._itemsEl.innerHTML = `<div class="empty">Unable to load items: ${escapeHtml(err.message || err)}</div>`;
+      // Keep the existing rows and any open edit form intact, and let the
+      // next hass update retry instead of caching this failed fetch's state.
+      this._itemsStateKey = null;
+      this._notifyError("Unable to load items", err);
     }
   }
 
