@@ -333,6 +333,7 @@ class FridgeCard extends HTMLElement {
     this._eatenItems = [];
     this._eatenExpanded = false;
     this._itemsStateKey = null;
+    this._busyUids = new Set();
     this._editingUid = null;
     this._showBoxes = false;
     this._simpleMode = false;
@@ -1558,7 +1559,7 @@ class FridgeCard extends HTMLElement {
     } else if (action === "mark-eaten") {
       this._markEaten(uid);
     } else if (action === "decrement-qty") {
-      this._decrementQty(uid);
+      this._decrementQty(uid, btn);
     } else if (action === "save-item") {
       this._saveItem(uid, itemEl);
     } else if (action === "draw-box") {
@@ -1614,6 +1615,19 @@ class FridgeCard extends HTMLElement {
   }
 
   async _saveItem(uid, itemEl) {
+    if (!uid || this._busyUids.has(uid)) return;
+    this._busyUids.add(uid);
+    const saveButton = itemEl?.querySelector('[data-action="save-item"]');
+    if (saveButton) saveButton.disabled = true;
+    try {
+      await this._saveItemOnce(uid, itemEl);
+    } finally {
+      this._busyUids.delete(uid);
+      if (saveButton?.isConnected) saveButton.disabled = false;
+    }
+  }
+
+  async _saveItemOnce(uid, itemEl) {
     const name = itemEl.querySelector(".edit-name").value.trim();
     const qty = itemEl.querySelector(".edit-qty").value.trim();
     const cond = itemEl.querySelector(".edit-cond").value.trim();
@@ -1743,7 +1757,19 @@ class FridgeCard extends HTMLElement {
   // Written back through the "manual" qty marker, same as any other
   // card edit, so fridge-core keeps it instead of overwriting it with a
   // fresh AI guess; every other field is carried forward unchanged.
-  async _decrementQty(uid) {
+  async _decrementQty(uid, button) {
+    if (!uid || this._busyUids.has(uid)) return;
+    this._busyUids.add(uid);
+    if (button) button.disabled = true;
+    try {
+      await this._decrementQtyOnce(uid);
+    } finally {
+      this._busyUids.delete(uid);
+      if (button?.isConnected) button.disabled = false;
+    }
+  }
+
+  async _decrementQtyOnce(uid) {
     const item = this._items.find((i) => i.uid === uid);
     if (!item) return;
     const qty = extractQty(item.description);
