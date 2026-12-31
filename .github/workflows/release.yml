@@ -1,0 +1,21 @@
+name: Release version check
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that CARD_VERSION matches the release tag
+        run: |
+          version=$(sed -n 's/^const CARD_VERSION = "\(.*\)";$/\1/p' fridge-card.js)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error file=fridge-card.js::CARD_VERSION is '$version' but the release tag is '$GITHUB_REF_NAME'"
+            exit 1
+          fi
