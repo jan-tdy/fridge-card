@@ -1,4 +1,4 @@
-// Run with: node --test test/
+// Run with: node --test test/*.test.js
 // Free-text values written into [[key:...]] markers must stay on one line
 // (fridge-core's carry-forward regexes use `.`, which doesn't match "\n").
 const test = require("node:test");
