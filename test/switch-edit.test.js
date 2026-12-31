@@ -1,4 +1,4 @@
-// Run with: node --test test/
+// Run with: node --test test/*.test.js
 // Loads fridge-card.js in a stubbed browser-ish context and exercises the
 // edit-form switching logic (issue #37) without a DOM.
 const test = require("node:test");
