@@ -244,9 +244,19 @@ function fieldValue(extractFn, description) {
   return f ? f.value : "";
 }
 
+// Make a free-text value safe to embed in a [[key:...]] marker: strip
+// brackets (can't break out of the marker) and collapse any run of
+// whitespace containing a line break into a single space (fridge-core's
+// single-line regexes can't match across newlines).
+function sanitizeMarkerValue(value) {
+  return String(value)
+    .replace(/[[\]]/g, "")
+    .replace(/\s*[\r\n\u2028\u2029]+\s*/g, " ")
+    .trim();
+}
+
 function fieldMarker(key, value, manual) {
-  // Strip brackets so the value can't break out of the [[key:...]] marker.
-  return `[[${key}${manual ? "m" : ""}:${String(value).replace(/[[\]]/g, "")}]]`;
+  return `[[${key}${manual ? "m" : ""}:${sanitizeMarkerValue(value)}]]`;
 }
 
 function stripField(re, description) {
@@ -1708,8 +1718,7 @@ class FridgeCard extends HTMLElement {
     if (existingConf) parts.push(`[[conf:${existingConf}]]`);
     for (const box of boxes) parts.push(boxMarker(box));
     if (brand) {
-      // Strip brackets so the value can't break out of the [[brand:...]] marker.
-      parts.push(`[[brand:${brand.replace(/[[\]]/g, "")}]]`);
+      parts.push(`[[brand:${sanitizeMarkerValue(brand)}]]`);
     }
     if (sideDoor) parts.push("[[sidedoor:1]]");
     if (freezer) parts.push("[[freezer:1]]");
@@ -1838,7 +1847,7 @@ class FridgeCard extends HTMLElement {
     if (note) parts.push(fieldMarker("note", note.value, note.manual));
     if (conf) parts.push(`[[conf:${conf}]]`);
     for (const box of boxes) parts.push(boxMarker(box));
-    if (brand) parts.push(`[[brand:${brand.replace(/[[\]]/g, "")}]]`);
+    if (brand) parts.push(`[[brand:${sanitizeMarkerValue(brand)}]]`);
     if (sideDoor) parts.push("[[sidedoor:1]]");
     if (freezer) parts.push("[[freezer:1]]");
 
